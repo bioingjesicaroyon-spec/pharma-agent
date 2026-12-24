@@ -1,9 +1,11 @@
 name: CI
+
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -20,9 +22,6 @@ jobs:
       - name: Lint
         run: ruff check src tests
       - name: Unit and integration tests (no API key)
-        env:
-          PYTHONPATH: src
-        run: pytest tests/unit tests/integration -v
         env:
           PYTHONPATH: src
         run: pytest tests/unit tests/integration -v
