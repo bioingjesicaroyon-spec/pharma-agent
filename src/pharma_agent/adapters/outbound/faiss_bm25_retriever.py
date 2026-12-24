@@ -1,11 +1,25 @@
 import glob
 import os
 
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_community.retrievers import BM25Retriever
-from langchain_community.vectorstores import FAISS
-from langchain_openai import OpenAIEmbeddings
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+import glob
+import os
+
+try:
+    from langchain_community.document_loaders import PyPDFLoader
+    from langchain_community.retrievers import BM25Retriever
+    from langchain_community.vectorstores import FAISS
+    from langchain_openai import OpenAIEmbeddings
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+except ImportError:  # pragma: no cover
+    PyPDFLoader = None
+    BM25Retriever = None
+    FAISS = None
+    OpenAIEmbeddings = None
+    RecursiveCharacterTextSplitter = None
+
+from pharma_agent.application.ports.retriever_port import RetrieverPort
+
+from pharma_agent.domain.models import DocumentChunk
 from pharma_agent.application.ports.retriever_port import RetrieverPort
 
 from pharma_agent.domain.models import DocumentChunk
