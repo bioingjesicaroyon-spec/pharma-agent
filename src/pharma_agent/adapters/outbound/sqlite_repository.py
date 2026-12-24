@@ -1,7 +1,9 @@
 import sqlite3
-from typing import List, Optional
-from pharma_agent.domain.models import DrugRecord
+
 from pharma_agent.application.ports.ports import DrugRepositoryPort
+
+from pharma_agent.domain.models import DrugRecord
+
 
 class SQLiteDrugRepository(DrugRepositoryPort):
     def __init__(self, db_path: str):
@@ -55,21 +57,21 @@ class SQLiteDrugRepository(DrugRepositoryPort):
             LIMIT {limit}
         """
 
-    def buscar_por_nombre(self, nombre: str) -> List[DrugRecord]:
+    def buscar_por_nombre(self, nombre: str) -> list[DrugRecord]:
         c = self._columnas
         conn = self._connect()
         rows = conn.execute(self._select_sql(f'LOWER("{c["nombre"]}") LIKE ?', 10), (f"%{nombre.lower()}%",)).fetchall()
         conn.close()
         return [self._row_to_record(r) for r in rows]
 
-    def buscar_por_analisis(self, nro_analisis: str) -> Optional[DrugRecord]:
+    def buscar_por_analisis(self, nro_analisis: str) -> DrugRecord | None:
         c = self._columnas
         conn = self._connect()
         row = conn.execute(self._select_sql(f'LOWER("{c["analisis"]}") LIKE ?', 1), (f"%{nro_analisis.lower()}%",)).fetchone()
         conn.close()
         return self._row_to_record(row) if row else None
 
-    def buscar_por_vencimiento(self, fecha_o_mes: str) -> List[DrugRecord]:
+    def buscar_por_vencimiento(self, fecha_o_mes: str) -> list[DrugRecord]:
         c = self._columnas
         conn = self._connect()
         rows = conn.execute(self._select_sql(f'LOWER("{c["vencimiento"]}") LIKE ?', 15), (f"%{fecha_o_mes.lower()}%",)).fetchall()

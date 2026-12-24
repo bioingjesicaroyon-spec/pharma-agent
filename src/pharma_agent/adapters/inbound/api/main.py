@@ -1,6 +1,7 @@
-from typing import Optional
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+
 from pharma_agent.config import get_agent, get_repository
 
 app = FastAPI(title="Pharma TFI Agent API", version="0.1.0")
@@ -9,8 +10,8 @@ class ChatRequest(BaseModel):
     pregunta: str = Field(..., min_length=1)
     thread_id: str = "default"
     confirmar_escritura: bool = False
-    solicitud_nota: Optional[str] = None
-    nota_auditoria: Optional[str] = None
+    solicitud_nota: str | None = None
+    nota_auditoria: str | None = None
     usuario_qa: str = "QA"
 
 class ConfirmarNotaRequest(BaseModel):

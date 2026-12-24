@@ -1,5 +1,7 @@
 import json
+
 from pharma_agent.config import get_agent
+
 
 def main():
     agente = get_agent()

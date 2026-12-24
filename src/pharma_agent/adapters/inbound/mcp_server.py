@@ -1,4 +1,4 @@
-from typing import Optional
+
 from pharma_agent.config import get_repository, get_retriever
 
 try:
@@ -14,7 +14,7 @@ def build_mcp_server():
     retriever = get_retriever()
 
     @mcp.tool()
-    def consultar_droga_en_deposito(droga: str, deposito: Optional[str] = None) -> list[dict]:
+    def consultar_droga_en_deposito(droga: str, deposito: str | None = None) -> list[dict]:
         return [r.__dict__ for r in repo.consultar_droga_en_deposito(droga, deposito)]
 
     @mcp.tool()

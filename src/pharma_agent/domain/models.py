@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Optional
+
 
 @dataclass(frozen=True)
 class DrugRecord:
@@ -10,7 +10,7 @@ class DrugRecord:
     deposito: str = "N/D"
     stock: str = "N/D"
     proveedor: str = "N/D"
-    observaciones: Optional[str] = None
+    observaciones: str | None = None
 
     def esta_aprobada(self) -> bool:
         txt = self.estado_aprobacion.upper()

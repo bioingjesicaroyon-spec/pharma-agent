@@ -1,12 +1,15 @@
-import glob, os
-from typing import List
+import glob
+import os
+
 from langchain_community.document_loaders import PyPDFLoader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_openai import OpenAIEmbeddings
-from langchain_community.vectorstores import FAISS
 from langchain_community.retrievers import BM25Retriever
-from pharma_agent.domain.models import DocumentChunk
+from langchain_community.vectorstores import FAISS
+from langchain_openai import OpenAIEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pharma_agent.application.ports.retriever_port import RetrieverPort
+
+from pharma_agent.domain.models import DocumentChunk
+
 
 class FaissBm25Retriever(RetrieverPort):
     def __init__(self, docs_dir: str, chunk_size: int = 800, chunk_overlap: int = 150, k: int = 4):
@@ -32,7 +35,7 @@ class FaissBm25Retriever(RetrieverPort):
         self.bm25 = BM25Retriever.from_documents(self.chunks)
         self.bm25.k = k
 
-    def buscar_dense_solo(self, query: str, k: int = 4) -> List[DocumentChunk]:
+    def buscar_dense_solo(self, query: str, k: int = 4) -> list[DocumentChunk]:
         docs = self.vs.similarity_search(query, k=k)
         return [
             DocumentChunk(
@@ -44,7 +47,7 @@ class FaissBm25Retriever(RetrieverPort):
             for d in docs
         ]
 
-    def buscar_hibrido(self, query: str, k: int = 4) -> List[DocumentChunk]:
+    def buscar_hibrido(self, query: str, k: int = 4) -> list[DocumentChunk]:
         dense_docs = self.dense.invoke(query)
         bm25_docs = self.bm25.invoke(query)
         scores, doc_map = {}, {}
