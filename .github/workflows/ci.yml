@@ -12,8 +12,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install ruff pytest fastapi httpx pydantic langgraph langchain-core
-      - name: Lint
+      -name: Install dependencies
+  run: |
+    python -m pip install --upgrade pip
+    pip install -e . --no-deps || true
+    pip install pytest httpx fastapi pydantic langgraph langchain-core langchain-community pypdf
         run: ruff check src tests
       - name: Unit and integration tests (no API key)
         env:
