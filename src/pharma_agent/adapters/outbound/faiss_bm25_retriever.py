@@ -1,9 +1,5 @@
 import glob
 import os
-
-import glob
-import os
-
 try:
     from langchain_community.document_loaders import PyPDFLoader
     from langchain_community.retrievers import BM25Retriever
@@ -17,9 +13,6 @@ except ImportError:  # pragma: no cover
     OpenAIEmbeddings = None
     RecursiveCharacterTextSplitter = None
 
-from pharma_agent.application.ports.retriever_port import RetrieverPort
-
-from pharma_agent.domain.models import DocumentChunk
 from pharma_agent.application.ports.retriever_port import RetrieverPort
 
 from pharma_agent.domain.models import DocumentChunk
