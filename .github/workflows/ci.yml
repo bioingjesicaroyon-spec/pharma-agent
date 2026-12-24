@@ -1,5 +1,9 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -8,7 +12,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pytest fastapi httpx pydantic langgraph langchain-core
-      - env:
+      - run: pip install ruff pytest fastapi httpx pydantic langgraph langchain-core
+      - name: Lint
+        run: ruff check src tests
+      - name: Unit and integration tests (no API key)
+        env:
           PYTHONPATH: src
         run: pytest tests/unit tests/integration -v
