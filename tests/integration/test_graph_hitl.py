@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+
 import pytest
 
 import pharma_agent.adapters.inbound.mcp_server as mcp_mod

@@ -2,6 +2,7 @@ import time
 from typing import Literal, TypedDict
 
 from langchain_core.messages import HumanMessage, SystemMessage
+
 try:
     from langchain_openai import ChatOpenAI
 except ImportError:  # pragma: no cover
@@ -27,6 +28,8 @@ class AgentState(TypedDict):
     confirmar_escritura: bool
     nro_analisis_nota: str | None
     nota_auditoria: str | None
+    solicitud_nota: str | None
+    usuario_qa: str | None
     tokens_estimados: int
     costo_usd_estimado: float
     latencia_s: float
