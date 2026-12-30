@@ -1,7 +1,6 @@
 import sqlite3
 
 from pharma_agent.application.ports import DrugRepositoryPort
-
 from pharma_agent.domain.models import DrugRecord
 
 
