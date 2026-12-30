@@ -5,7 +5,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
-from pharma_agent.application.ports.ports import DrugRepositoryPort, RetrieverPort
+from pharma_agent.application.ports import DrugRepositoryPort, RetrieverPort
 from pydantic import BaseModel, Field
 
 from pharma_agent.application.security import detectar_prompt_injection, enmascarar_pii
