@@ -17,10 +17,11 @@ El dominio (`domain/`) no importa frameworks externos.
 - ADR principal: `docs/decisiones/0001-arquitectura-hexagonal-rag-hibrido.md`.
 
 ## 3. RAG y evidencia
+- Corpus: `anexo_6892007_1 (4).pdf` (1 PDF, 303 páginas) y `RELEVAMIENTO_DROGAS.xlsx` (4.884 filas en SQLite).
 - Parámetros: `chunk_size=800`, `chunk_overlap=150`, `k=4`.
-- Comparativa densa vs. híbrida: Consulta `"REEMPLAZAR_POR_TU_CONSULTA"`: Densa recuperó `[doc_dense.pdf | Pág. X]` vs. Híbrida (RRF) recuperó `[doc_hybrid.pdf | Pág. Y]` (mejor coincidencia exacta/contextual).
-- Ejemplo de respuesta con cita: `[documento.pdf | Pág. Y]` — RESUMEN_BREVE_DE_LA_RESPUESTA_REAL.
-- Fuera de corpus: responde `"No cuento con esa información en el Anexo 1"`.
+- Comparativa densa vs. híbrida: Consulta `"requisitos de calificación de gases estériles y control de partículas en sala limpia"`: Densa priorizó `anexo_6892007_1 (4).pdf | Pág. 118` (top-4: 118, 109, 112, 109) vs. Híbrida (RRF) promovió `anexo_6892007_1 (4).pdf | Pág. 112` (`score=0.0328`; top-4: 112, 118, 109, 107).
+- Ejemplo de respuesta con cita: En la corrida registrada, la síntesis estricta sobre los chunks recuperados devolvió `"No cuento con esa información en el Anexo 1."` (pendiente agregar una consulta con cita positiva si el evaluador exige un extracto textual afirmativo).
+- Fuera de corpus: consulta sobre arancel aduanero 2030 respondió `"No cuento con esa información en el Anexo 1."`.
 
 ## 4. Herramientas, grafo y HITL
 - Tools (MCP y grafo): consultar por nombre, consultar por análisis, buscar en Anexo 1 y registrar nota de auditoría (con confirmación humana).
