@@ -13,13 +13,12 @@ class DrugRecord:
     observaciones: str | None = None
 
     def esta_aprobada(self) -> bool:
-        """Indica si el lote figura en estado APROBADO o similar."""
-        txt = self.estado_aprobacion.upper()
+        txt = self.estado_aprobacion.strip().upper()
         return any(k in txt for k in ("APROB", "APTO", "LIBERAD"))
 
     def esta_apta(self) -> bool:
-        """Indica si la droga figura en estado APTO (retrocompatibilidad)."""
         return self.esta_aprobada()
+
 
 @dataclass(frozen=True)
 class DocumentChunk:
