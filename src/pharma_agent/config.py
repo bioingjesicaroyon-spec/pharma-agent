@@ -2,7 +2,6 @@ import os
 from functools import lru_cache
 
 from pharma_agent.adapters.outbound.sqlite_repository import SQLiteDrugRepository
-from pharma_agent.application.agent.graph import crear_grafo
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DOCS_DIR = os.getenv("DOCS_DIR", os.path.join(BASE_DIR, "data/documentos"))
@@ -23,4 +22,6 @@ def get_retriever():
 
 @lru_cache(maxsize=1)
 def get_agent():
+    from pharma_agent.application.agent.graph import crear_grafo
+
     return crear_grafo(get_retriever(), get_repository())
