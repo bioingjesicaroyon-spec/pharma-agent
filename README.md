@@ -18,7 +18,8 @@ El dominio (`domain/`) no importa frameworks externos.
 
 ## 3. RAG y evidencia
 - Parámetros: `chunk_size=800`, `chunk_overlap=150`, `k=4`.
-- Comparativa densa vs. híbrida: [completar con caso real].
+- Comparativa densa vs. híbrida: Consulta `"REEMPLAZAR_POR_TU_CONSULTA"`: Densa recuperó `[doc_dense.pdf | Pág. X]` vs. Híbrida (RRF) recuperó `[doc_hybrid.pdf | Pág. Y]` (mejor coincidencia exacta/contextual).
+- Ejemplo de respuesta con cita: `[documento.pdf | Pág. Y]` — RESUMEN_BREVE_DE_LA_RESPUESTA_REAL.
 - Fuera de corpus: responde `"No cuento con esa información en el Anexo 1"`.
 
 ## 4. Herramientas, grafo y HITL
