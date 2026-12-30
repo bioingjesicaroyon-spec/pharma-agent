@@ -6,55 +6,49 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.memory import MemorySaver
 
-from pharma_agent.application.ports.retriever_port import RetrieverPort
-from pharma_agent.application.ports.repository_port import DrugRepositoryPort
+from pharma_agent.application.ports.ports import RetrieverPort, DrugRepositoryPort
 from pharma_agent.application.security import detectar_prompt_injection, enmascarar_pii
 
-class ConsultaInventarioInput(BaseModel):
-    droga: str = Field(default="", description="Nombre o parte del nombre de la droga")
-    deposito: Optional[str] = Field(default=None, description="Depósito, almacén o código de ubicación")
-    solicitud_analisis: Optional[str] = Field(default=None, description="Número de SA / solicitud de análisis")
-    vencimiento: Optional[str] = Field(default=None, description="Año o fecha de vencimiento")
+class ConsultaDrogaInput(BaseModel):
+    criterio: Literal["nombre", "analisis", "vencimiento"] = Field(description="Tipo de búsqueda")
+    valor: str = Field(description="Valor a buscar")
 
 class AgentState(TypedDict):
     pregunta: str
     intent: str
+    contexto: str
     respuesta: str
     pendiente_confirmacion: bool
     confirmar_escritura: bool
-    solicitud_nota: Optional[str]
+    nro_analisis_nota: Optional[str]
     nota_auditoria: Optional[str]
-    usuario_qa: str
-    latencia_s: float
     tokens_estimados: int
     costo_usd_estimado: float
+    latencia_s: float
     traza: List[str]
 
 def crear_grafo(retriever: RetrieverPort, repo: DrugRepositoryPort):
     llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
 
-    def _registrar_uso(state: AgentState, texto_in: str, texto_out: str, t0: float):
-        tokens = max(1, (len(texto_in) + len(texto_out)) // 4)
-        # Estimación orientativa para gpt-4o-mini (ajustar según tarifa vigente en README)
-        costo = round(tokens * 0.0000003, 6)
+    def _uso(state: AgentState, texto_in: str, texto_out: str, t0: float):
+        tok = max(1, (len(texto_in) + len(texto_out)) // 4)
         return {
+            "tokens_estimados": state.get("tokens_estimados", 0) + tok,
+            "costo_usd_estimado": round(state.get("costo_usd_estimado", 0.0) + tok * 0.0000003, 6),
             "latencia_s": round(time.perf_counter() - t0, 3),
-            "tokens_estimados": state.get("tokens_estimados", 0) + tokens,
-            "costo_usd_estimado": round(state.get("costo_usd_estimado", 0.0) + costo, 6),
         }
 
     def nodo_seguridad(state: AgentState):
-        raw = state["pregunta"]
-        if detectar_prompt_injection(raw):
+        q = state["pregunta"]
+        if detectar_prompt_injection(q):
             return {
                 "intent": "bloqueado",
-                "respuesta": "Solicitud bloqueada por política de seguridad (prompt injection).",
+                "respuesta": "Solicitud bloqueada por política de seguridad (posible prompt injection).",
                 "pendiente_confirmacion": False,
                 "traza": state.get("traza", []) + ["seguridad: BLOQUEADO"],
             }
-        limpia = enmascarar_pii(raw)
         return {
-            "pregunta": limpia,
+            "pregunta": enmascarar_pii(q),
             "traza": state.get("traza", []) + ["seguridad: OK (PII enmascarado)"],
         }
 
@@ -62,10 +56,10 @@ def crear_grafo(retriever: RetrieverPort, repo: DrugRepositoryPort):
         if state.get("intent") == "bloqueado":
             return state
         q = state["pregunta"].lower()
-        if any(k in q for k in ("registrar nota", "guardar nota", "nota de auditoría", "nota de auditoria")):
+        if any(w in q for w in ("registrar nota", "agregar nota", "anotar")):
             intent = "escribir_nota"
-        elif any(k in q for k in ("droga", "depósito", "deposito", "stock", "vencimiento", "solicitud", "proveedor", "lote", "sa ")):
-            intent = "consultar_relevamiento"
+        elif any(w in q for w in ("droga", "analisis", "análisis", "vencimiento", "aprobada", "aprobado", "stock", "depósito", "deposito", "proveedor")):
+            intent = "consultar_droga"
         else:
             intent = "consultar_anexo1"
         return {"intent": intent, "traza": state.get("traza", []) + [f"clasificador: {intent}"]}
@@ -73,106 +67,77 @@ def crear_grafo(retriever: RetrieverPort, repo: DrugRepositoryPort):
     def nodo_rag_anexo1(state: AgentState):
         t0 = time.perf_counter()
         chunks = retriever.buscar_hibrido(state["pregunta"], k=4)
-        contexto = "\n\n".join(
-            [f"[{c.documento} | Pág. {c.pagina} | score={c.score}]\n{c.contenido}" for c in chunks]
-        )
-        msgs = [
+        contexto = "\n\n".join([f"[{c.documento} | Pág. {c.pagina} | score={c.score}]\n{c.contenido}" for c in chunks])
+        res = llm.invoke([
             SystemMessage(content=(
-                "Respondé únicamente con el contexto del Anexo 1. Citá documento y página en cada afirmación. "
-                "Si no figura en el contexto, respondé exactamente: 'No cuento con esa información en el Anexo 1'."
+                "Respondé únicamente con el contexto del Anexo 1. Citá documento y página. "
+                "Si no está en el contexto, respondé: 'No cuento con esa información en el Anexo 1'."
             )),
             HumanMessage(content=f"Contexto:\n{contexto}\n\nPregunta: {state['pregunta']}"),
-        ]
-        res = llm.invoke(msgs)
-        uso = _registrar_uso(state, state["pregunta"] + contexto, res.content, t0)
+        ])
         return {
-            **uso,
+            **_uso(state, state["pregunta"] + contexto, res.content, t0),
+            "contexto": contexto,
             "respuesta": res.content,
             "pendiente_confirmacion": False,
             "traza": state.get("traza", []) + [f"rag_anexo1: {len(chunks)} chunks"],
         }
 
-    def nodo_tool_relevamiento(state: AgentState):
+    def nodo_herramienta_droga(state: AgentState):
         t0 = time.perf_counter()
-        extractor = llm.with_structured_output(ConsultaInventarioInput)
-        params = extractor.invoke(state["pregunta"])
-
-        if params.solicitud_analisis:
-            reg = repo.consultar_por_solicitud(params.solicitud_analisis)
+        extractor = llm.with_structured_output(ConsultaDrogaInput)
+        params = extractor.invoke(f"Extraé criterio y valor: {state['pregunta']}")
+        if params.criterio == "analisis":
+            reg = repo.buscar_por_analisis(params.valor)
             registros = [reg] if reg else []
-        elif params.vencimiento:
-            registros = repo.consultar_vencimientos(params.vencimiento, params.deposito)
+        elif params.criterio == "vencimiento":
+            registros = repo.buscar_por_vencimiento(params.valor)
         else:
-            registros = repo.consultar_droga_en_deposito(params.droga or state["pregunta"], params.deposito)
+            registros = repo.buscar_por_nombre(params.valor)
 
         if not registros:
-            txt = "No se encontraron registros en el relevamiento de drogas para esa consulta."
+            txt = f"No se encontraron drogas para {params.criterio}='{params.valor}'."
         else:
             lineas = [
-                f"- {r.droga} | Depósito: {r.deposito} | SA: {r.solicitud_analisis} | "
-                f"Estado SA: {r.estado_solicitud} | Vto: {r.vencimiento} | Stock: {r.stock} | Proveedor: {r.proveedor}"
+                f"- {r.nombre_droga} | SA: {r.numero_analisis} | Estado: {r.estado_aprobacion} | "
+                f"Vto: {r.vencimiento} | Stock: {r.stock} | Depósito/Acta: {r.deposito} | Proveedor: {r.proveedor}"
                 for r in registros
             ]
-            txt = "Resultados del relevamiento:\n" + "\n".join(lineas)
+            txt = "Resultados del relevamiento de drogas:\n" + "\n".join(lineas)
 
-        uso = _registrar_uso(state, state["pregunta"], txt, t0)
         return {
-            **uso,
+            **_uso(state, state["pregunta"], txt, t0),
             "respuesta": txt,
             "pendiente_confirmacion": False,
-            "traza": state.get("traza", []) + [f"tool_relevamiento: {len(registros)} registros"],
+            "traza": state.get("traza", []) + [f"tool_droga({params.criterio}={params.valor}): {len(registros)}"],
         }
 
-    def nodo_hitl_solicitar(state: AgentState):
+    def nodo_solicitar_confirmacion(state: AgentState):
         return {
             "pendiente_confirmacion": True,
-            "respuesta": "Escritura detenida: se requiere confirmación humana explícita para registrar la nota en SQLite.",
+            "respuesta": "Acción de escritura detectada. Confirmá con confirmar_escritura=True para guardar la nota en SQLite.",
             "traza": state.get("traza", []) + ["hitl: esperando_confirmacion"],
         }
 
-    def nodo_hitl_ejecutar(state: AgentState):
-        sa = (state.get("solicitud_nota") or "").strip()
+    def nodo_ejecutar_escritura(state: AgentState):
+        nro = (state.get("nro_analisis_nota") or "").strip()
         nota = (state.get("nota_auditoria") or "").strip()
-        if not sa or not nota:
-            return {
-                "pendiente_confirmacion": False,
-                "respuesta": "Falta solicitud_nota o nota_auditoria para registrar.",
-                "traza": state.get("traza", []) + ["hitl: datos_incompletos"],
-            }
-        ok = repo.registrar_nota_auditoria(sa, nota, state.get("usuario_qa", "QA"))
-        return {
-            "pendiente_confirmacion": False,
-            "respuesta": f"Nota registrada en SQLite para SA {sa}." if ok else "Error al registrar nota.",
-            "traza": state.get("traza", []) + [f"hitl: guardado={ok}"],
-        }
+        if not nro or not nota:
+            return {"pendiente_confirmacion": False, "respuesta": "Falta nro_analisis_nota o nota_auditoria.", "traza": state.get("traza", []) + ["hitl: incompleto"]}
+        ok = repo.registrar_nota_auditoria(nro, nota)
+        return {"pendiente_confirmacion": False, "respuesta": f"Nota registrada en SQLite para SA {nro}." if ok else "Error al guardar.", "traza": state.get("traza", []) + [f"hitl: guardado={ok}"]}
 
-    def ruta_seguridad(state: AgentState) -> Literal["end", "clasificador"]:
-        return "end" if state.get("intent") == "bloqueado" else "clasificador"
+    grafo = StateGraph(AgentState)
+    grafo.add_node("seguridad", nodo_seguridad)
+    grafo.add_node("clasificador", nodo_clasificador)
+    grafo.add_node("rag_anexo1", nodo_rag_anexo1)
+    grafo.add_node("tool_droga", nodo_herramienta_droga)
+    grafo.add_node("hitl_espera", nodo_solicitar_confirmacion)
+    grafo.add_node("hitl_ejecuta", nodo_ejecutar_escritura)
 
-    def ruta_intent(state: AgentState) -> Literal["rag", "relevamiento", "hitl_espera", "hitl_ejecuta"]:
-        intent = state["intent"]
-        if intent == "consultar_relevamiento":
-            return "relevamiento"
-        if intent == "escribir_nota":
-            return "hitl_ejecuta" if state.get("confirmar_escritura") else "hitl_espera"
-        return "rag"
-
-    g = StateGraph(AgentState)
-    g.add_node("seguridad", nodo_seguridad)
-    g.add_node("clasificador", nodo_clasificador)
-    g.add_node("rag", nodo_rag_anexo1)
-    g.add_node("relevamiento", nodo_tool_relevamiento)
-    g.add_node("hitl_espera", nodo_hitl_solicitar)
-    g.add_node("hitl_ejecuta", nodo_hitl_ejecutar)
-
-    g.set_entry_point("seguridad")
-    g.add_conditional_edges("seguridad", ruta_seguridad, {"end": END, "clasificador": "clasificador"})
-    g.add_conditional_edges("clasificador", ruta_intent, {
-        "rag": "rag",
-        "relevamiento": "relevamiento",
-        "hitl_espera": "hitl_espera",
-        "hitl_ejecuta": "hitl_ejecuta",
-    })
-    for n in ("rag", "relevamiento", "hitl_espera", "hitl_ejecuta"):
-        g.add_edge(n, END)
-    return g.compile(checkpointer=MemorySaver())
+    grafo.set_entry_point("seguridad")
+    grafo.add_conditional_edges("seguridad", lambda s: END if s.get("intent") == "bloqueado" else "clasificador")
+    grafo.add_conditional_edges("clasificador", lambda s: "tool_droga" if s["intent"] == "consultar_droga" else ("hitl_ejecuta" if s["intent"] == "escribir_nota" and s.get("confirmar_escritura") else ("hitl_espera" if s["intent"] == "escribir_nota" else "rag_anexo1")))
+    for n in ("rag_anexo1", "tool_droga", "hitl_espera", "hitl_ejecuta"):
+        grafo.add_edge(n, END)
+    return grafo.compile(checkpointer=MemorySaver())
