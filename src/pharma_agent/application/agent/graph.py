@@ -1,13 +1,15 @@
 import time
-from typing import TypedDict, List, Literal, Optional
-from pydantic import BaseModel, Field
-from langchain_openai import ChatOpenAI
-from langchain_core.messages import SystemMessage, HumanMessage
-from langgraph.graph import StateGraph, END
-from langgraph.checkpoint.memory import MemorySaver
+from typing import Literal, TypedDict
 
-from pharma_agent.application.ports.ports import RetrieverPort, DrugRepositoryPort
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, StateGraph
+from pharma_agent.application.ports.ports import DrugRepositoryPort, RetrieverPort
+from pydantic import BaseModel, Field
+
 from pharma_agent.application.security import detectar_prompt_injection, enmascarar_pii
+
 
 class ConsultaDrogaInput(BaseModel):
     criterio: Literal["nombre", "analisis", "vencimiento"] = Field(description="Tipo de búsqueda")
@@ -20,12 +22,12 @@ class AgentState(TypedDict):
     respuesta: str
     pendiente_confirmacion: bool
     confirmar_escritura: bool
-    nro_analisis_nota: Optional[str]
-    nota_auditoria: Optional[str]
+    nro_analisis_nota: str | None
+    nota_auditoria: str | None
     tokens_estimados: int
     costo_usd_estimado: float
     latencia_s: float
-    traza: List[str]
+    traza: list[str]
 
 def crear_grafo(retriever: RetrieverPort, repo: DrugRepositoryPort):
     llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)

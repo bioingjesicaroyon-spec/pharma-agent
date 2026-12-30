@@ -1,5 +1,6 @@
 import os
 from functools import lru_cache
+
 from pharma_agent.adapters.outbound.faiss_bm25_retriever import FaissBm25Retriever
 from pharma_agent.adapters.outbound.sqlite_repository import SQLiteDrugRepository
 from pharma_agent.application.agent.graph import crear_grafo

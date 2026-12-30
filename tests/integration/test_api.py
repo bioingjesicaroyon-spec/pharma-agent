@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
+
 import pharma_agent.adapters.inbound.api.main as api_mod
+
 
 class FakeAgent:
     def invoke(self, payload, config=None):
