@@ -12,7 +12,7 @@ from pharma_agent.application.security import detectar_prompt_injection, enmasca
 
 
 class ConsultaDrogaInput(BaseModel):
-    criterio: Literal["nombre", "analisis", "vencimiento"] = Field(description="Tipo de búsqueda")
+    criterio: Literal["nombre", "analisis", "vencimiento", "deposito"] = Field(description="Tipo de búsqueda")
     valor: str = Field(description="Valor a buscar")
 
 class AgentState(TypedDict):
@@ -94,6 +94,8 @@ def crear_grafo(retriever: RetrieverPort, repo: DrugRepositoryPort):
             registros = [reg] if reg else []
         elif params.criterio == "vencimiento":
             registros = repo.buscar_por_vencimiento(params.valor)
+        elif params.criterio == "deposito":
+            registros = repo.buscar_por_deposito(droga="", deposito=params.valor)
         else:
             registros = repo.buscar_por_nombre(params.valor)
 
@@ -122,11 +124,12 @@ def crear_grafo(retriever: RetrieverPort, repo: DrugRepositoryPort):
         }
 
     def nodo_ejecutar_escritura(state: AgentState):
-        nro = (state.get("nro_analisis_nota") or "").strip()
+        nro = (state.get("nro_analisis_nota") or state.get("solicitud_nota") or "").strip()
         nota = (state.get("nota_auditoria") or "").strip()
+        usuario = (state.get("usuario_qa") or "qa_hitl").strip()
         if not nro or not nota:
             return {"pendiente_confirmacion": False, "respuesta": "Falta nro_analisis_nota o nota_auditoria.", "traza": state.get("traza", []) + ["hitl: incompleto"]}
-        ok = repo.registrar_nota_auditoria(nro, nota)
+        ok = repo.registrar_nota_auditoria(nro, nota, usuario=usuario)
         return {"pendiente_confirmacion": False, "respuesta": f"Nota registrada en SQLite para SA {nro}." if ok else "Error al guardar.", "traza": state.get("traza", []) + [f"hitl: guardado={ok}"]}
 
     grafo = StateGraph(AgentState)
