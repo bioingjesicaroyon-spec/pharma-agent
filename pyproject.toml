@@ -1,0 +1,9 @@
+[project]
+name = "pharma-tfi-agent"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["fastapi", "uvicorn", "pydantic", "langchain", "langchain-openai", "langchain-community", "langgraph", "faiss-cpu", "rank_bm25", "pypdf", "openpyxl", "mcp"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
