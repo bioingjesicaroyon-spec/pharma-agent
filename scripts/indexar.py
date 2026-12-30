@@ -14,9 +14,9 @@ df.to_sql("drogas", conn, if_exists="replace", index=False)
 conn.execute("""
 CREATE TABLE IF NOT EXISTS notas_auditoria (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    solicitud_analisis TEXT NOT NULL,
+    nro_analisis TEXT NOT NULL,
     nota TEXT NOT NULL,
-    usuario TEXT NOT NULL,
+    usuario TEXT NOT NULL DEFAULT 'sistema',
     fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 )
 """)

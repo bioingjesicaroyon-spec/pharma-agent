@@ -1,4 +1,5 @@
 import sqlite3
+from typing import Optional
 
 from pharma_agent.application.ports import DrugRepositoryPort
 from pharma_agent.domain.models import DrugRecord
@@ -59,35 +60,60 @@ class SQLiteDrugRepository(DrugRepositoryPort):
     def buscar_por_nombre(self, nombre: str) -> list[DrugRecord]:
         c = self._columnas
         conn = self._connect()
-        rows = conn.execute(self._select_sql(f'LOWER("{c["nombre"]}") LIKE ?', 10), (f"%{nombre.lower()}%",)).fetchall()
+        rows = conn.execute(
+            self._select_sql(f'LOWER("{c["nombre"]}") LIKE ?', 10),
+            (f"%{nombre.lower()}%",),
+        ).fetchall()
         conn.close()
         return [self._row_to_record(r) for r in rows]
 
     def buscar_por_analisis(self, nro_analisis: str) -> DrugRecord | None:
         c = self._columnas
         conn = self._connect()
-        row = conn.execute(self._select_sql(f'LOWER("{c["analisis"]}") LIKE ?', 1), (f"%{nro_analisis.lower()}%",)).fetchone()
+        row = conn.execute(
+            self._select_sql(f'LOWER("{c["analisis"]}") LIKE ?', 1),
+            (f"%{nro_analisis.lower()}%",),
+        ).fetchone()
         conn.close()
         return self._row_to_record(row) if row else None
 
     def buscar_por_vencimiento(self, fecha_o_mes: str) -> list[DrugRecord]:
         c = self._columnas
         conn = self._connect()
-        rows = conn.execute(self._select_sql(f'LOWER("{c["vencimiento"]}") LIKE ?', 15), (f"%{fecha_o_mes.lower()}%",)).fetchall()
+        rows = conn.execute(
+            self._select_sql(f'LOWER("{c["vencimiento"]}") LIKE ?', 15),
+            (f"%{fecha_o_mes.lower()}%",),
+        ).fetchall()
         conn.close()
         return [self._row_to_record(r) for r in rows]
 
-    def registrar_nota_auditoria(self, nro_analisis: str, nota: str) -> bool:
+    def buscar_por_deposito(self, droga: str, deposito: Optional[str] = None) -> list[DrugRecord]:
+        c = self._columnas
+        conn = self._connect()
+        params = [f"%{droga.lower()}%"]
+        where = f'LOWER("{c["nombre"]}") LIKE ?'
+        if deposito:
+            where += f' AND LOWER("{c["deposito"]}") LIKE ?'
+            params.append(f"%{deposito.lower()}%")
+        rows = conn.execute(self._select_sql(where, 10), tuple(params)).fetchall()
+        conn.close()
+        return [self._row_to_record(r) for r in rows]
+
+    def registrar_nota_auditoria(self, nro_analisis: str, nota: str, usuario: str = "qa_hitl") -> bool:
         conn = self._connect()
         conn.execute("""
             CREATE TABLE IF NOT EXISTS notas_auditoria (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nro_analisis TEXT,
-                nota TEXT,
+                nro_analisis TEXT NOT NULL,
+                nota TEXT NOT NULL,
+                usuario TEXT NOT NULL DEFAULT 'sistema',
                 fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        conn.execute("INSERT INTO notas_auditoria (nro_analisis, nota) VALUES (?, ?)", (nro_analisis, nota))
+        conn.execute(
+            "INSERT INTO notas_auditoria (nro_analisis, nota, usuario) VALUES (?, ?, ?)",
+            (nro_analisis, nota, usuario),
+        )
         conn.commit()
         conn.close()
         return True

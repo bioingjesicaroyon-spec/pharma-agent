@@ -18,5 +18,9 @@ class DrugRepositoryPort(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def registrar_nota_auditoria(self, nro_analisis: str, nota: str) -> bool:
+    def buscar_por_deposito(self, droga: str, deposito: Optional[str] = None) -> List[DrugRecord]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def registrar_nota_auditoria(self, nro_analisis: str, nota: str, usuario: str = "qa_hitl") -> bool:
         raise NotImplementedError
